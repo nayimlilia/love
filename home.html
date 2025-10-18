@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Connective Data Log</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js" type="module"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.5.2/firebase-database.js" type="module"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(to bottom right, #f8fafd 10%, #ffffff 90%);
+    }
+    #main-container {
+      box-shadow: 0 10px 15px -3px rgba(100, 149, 237, 0.1), 0 4px 6px -2px rgba(100, 149, 237, 0.05);
+    }
+    #chat-window {
+      height: calc(100vh - 280px);
+      max-height: 70vh;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      border-radius: 1.5rem;
+      background-color: #ffffff;
+      padding: 16px;
+    }
+    #chat-window::-webkit-scrollbar {
+      width: 6px;
+    }
+    #chat-window::-webkit-scrollbar-thumb {
+      background-color: #67e8f9;
+      border-radius: 3px;
+    }
+    .message-bubble {
+      max-width: 85%;
+      padding: 12px 18px;
+      border-radius: 24px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .self-message {
+      background-color: #bae6fd;
+      color: #1e40af;
+      align-self: flex-end;
+      border-top-right-radius: 4px;
+    }
+    .other-message {
+      background-color: #f1f5f9;
+      color: #374151;
+      align-self: flex-start;
+      border-top-left-radius: 4px;
+    }
+    .placeholder-image-box {
+      background-image: url('https://placehold.co/400x250/e0f2f7/0f7690?text=Module+Data+Visual');
+      background-size: cover;
+      background-position: center;
+      min-height: 200px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col items-center p-6">
+  <div id="main-container" class="w-full max-w-xl bg-white rounded-3xl overflow-hidden p-6 md:p-8">
+
+    <!-- Header -->
+    <div class="bg-gray-50 p-6 rounded-2xl mb-6 shadow-inner text-center border-b-2 border-gray-100">
+      <header class="mb-4">
+        <h1 class="text-4xl font-bold tracking-tight text-sky-700">Connective Data Log</h1>
+        <p class="text-gray-500 mt-1 text-sm font-medium">Secure Channel for Coordinated System Access.</p>
+      </header>
+      <div class="placeholder-image-box rounded-xl shadow-lg border-2 border-white/50 mb-4"></div>
+      <div class="text-center bg-white/70 backdrop-blur-sm inline-block px-4 py-2 rounded-full shadow-md">
+        <p class="text-xs text-sky-600 font-semibold inline">Sync ID: </p>
+        <div id="user-info" class="text-sm font-mono text-gray-700 inline ml-1">SYNC-A01X</div>
+        <p class="text-xs text-gray-400 mt-1">Reference ID for cross-platform data syncing.</p>
+      </div>
+    </div>
+
+    <!-- Chat Window -->
+    <div id="chat-window" class="flex flex-col space-y-3 shadow-inner">
+      <div id="message-list" class="flex flex-col space-y-2">
+        <p class="text-center text-sm text-gray-400 py-2">System Log: Secure Channel Initialization (11:45)</p>
+      </div>
+    </div>
+
+    <!-- Message Input -->
+    <form id="chat-form" class="flex space-x-3 mt-4">
+      <input type="text" placeholder="Enter task status update or query..." required
+             class="flex-grow p-4 border-2 border-sky-200 rounded-full bg-sky-50/50 text-gray-700 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition duration-200 shadow-inner">
+      <button type="submit"
+              class="bg-sky-700 text-white p-4 rounded-full hover:bg-sky-800 transition duration-200 shadow-lg flex items-center justify-center transform hover:scale-105">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+             class="w-5 h-5">
+          <path d="M22 2 11 13"></path>
+          <path d="m22 2-7 20-4-9-9-4 20-7z"></path>
+        </svg>
+      </button>
+    </form>
+  </div>
+
+  <!-- Firebase & Chat Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCn5kcW-21CwULYKORqMZ9KaubcSJ4God4",
+      authDomain: "liliadarling.firebaseapp.com",
+      databaseURL: "https://liliadarling-default-rtdb.firebaseio.com",
+      projectId: "liliadarling",
+      storageBucket: "liliadarling.firebasestorage.app",
+      messagingSenderId: "760485977635",
+      appId: "1:760485977635:web:297dce7792914ab5485b96"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const chatRef = ref(db, "chat");
+
+    const messageList = document.getElementById("message-list");
+    const form = document.getElementById("chat-form");
+    const input = form.querySelector("input");
+
+    // 🔄 Change this depending on the person using the interface
+    const senderName = "Nayim";  // 👉 Change to "Sweetheart" on the second tab/device
+
+    function renderMessage(text, sender, timestamp) {
+      const isSelf = sender === senderName;
+      const wrapper = document.createElement("div");
+      wrapper.className = `flex ${isSelf ? "justify-end" : "justify-start"}`;
+
+      wrapper.innerHTML = `
+        <div class="message-bubble ${isSelf ? "self-message" : "other-message"}">
+          <p class="text-sm whitespace-pre-wrap font-medium">${text}</p>
+          <div class="mt-1 text-xs opacity-80 flex ${isSelf ? "justify-end" : "justify-start"}">
+            <span class="${isSelf ? "text-sky-800/90" : "text-gray-500"} font-light mr-2">${sender}</span>
+            <span class="${isSelf ? "text-sky-700/70" : "text-gray-400"}">${new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+        </div>
+      `;
+      messageList.appendChild(wrapper);
+      messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    onChildAdded(chatRef, (data) => {
+      const { text, sender, timestamp } = data.val();
+      renderMessage(text, sender, timestamp);
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text === "") return;
+
+      push(chatRef, {
+        text,
+        sender: senderName,
+        timestamp: Date.now()
+      });
+
+      input.value = "";
+    });
+  </script>
+</body>
+</html>
